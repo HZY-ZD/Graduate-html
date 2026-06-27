@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>活动签名纪念册</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            coral: '#FF6B6B',
+            warm: '#FF8E53',
+            pinklight: '#FFF5F5',
+            pinkmid: '#FFE8E8',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- html2canvas CDN - 海报导出 -->
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+  <!-- QRCode.js CDN - 二维码生成 -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* ============ 全局 ============ */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(180deg, #FFF5F5 0%, #FFE8E8 50%, #FFF5F5 100%);
+      min-height: 100vh; overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .page { display: none; min-height: 100vh; padding: 2rem 1rem; animation: fadeIn 0.35s ease; }
+    .page.active { display: block; }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes popIn {
+      0% { transform:scale(0); opacity:0; } 60% { transform:scale(1.18); opacity:1; } 100% { transform:scale(1); opacity:1; }
+    }
+
+    /* ============ 按钮 ============ */
+    .btn-gradient {
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      color: #fff; border: none; border-radius: 9999px;
+      padding: 0.85rem 2.2rem; font-size: 1.05rem; font-weight: 600;
+      cursor: pointer; transition: all 0.25s ease;
+      box-shadow: 0 4px 15px rgba(255,107,107,0.35); letter-spacing: 0.03em;
+    }
+    .btn-gradient:hover { transform: scale(1.04); box-shadow: 0 6px 22px rgba(255,107,107,0.5); }
+    .btn-gradient:active { transform: scale(0.97); }
+    .btn-outline {
+      background: #fff; color: #FF6B6B; border: 2px solid #FF6B6B;
+      border-radius: 9999px; padding: 0.7rem 1.8rem; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; transition: all 0.25s ease;
+    }
+    .btn-outline:hover { background: #FFF5F5; transform: scale(1.03); }
+    .btn-sm { padding: 0.5rem 1.2rem; font-size: 0.85rem; }
+    .btn-danger { background:#fff; color:#E53E3E; border:2px solid #E53E3E; border-radius:9999px;
+      padding:0.5rem 1.2rem; font-size:0.85rem; font-weight:600; cursor:pointer; transition:all 0.25s ease; }
+    .btn-danger:hover { background:#FFF5F5; }
+
+    /* ============ 输入框 ============ */
+    .input-soft {
+      width: 100%; padding: 0.8rem 1.1rem; border: 2px solid #FDD;
+      border-radius: 9999px; font-size: 1rem; outline: none;
+      transition: all 0.3s ease; background: #fff;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .input-soft:focus { border-color:#FF6B6B; box-shadow:0 0 0 4px rgba(255,107,107,0.12), inset 0 2px 6px rgba(0,0,0,0.04); }
+
+    /* ============ 卡片 ============ */
+    .glass-card {
+      background: rgba(255,255,255,0.85); backdrop-filter: blur(10px);
+      border-radius: 1.2rem; padding: 1.8rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.06); transition: all 0.3s ease;
+    }
+    .glass-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.1); }
+
+    /* 房间列表卡片 */
+    .room-card {
+      background: #fff; border-radius: 1rem; padding: 1.2rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06); cursor: pointer;
+      transition: all 0.3s ease; border-left: 4px solid #FF6B6B;
+    }
+    .room-card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.12); }
+
+    /* ============ Canvas 签名区域 ============ */
+    .canvas-wrapper {
+      background: #fff; border-radius: 1rem; overflow: hidden;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.08); position: relative;
+      touch-action: none; user-select: none;
+    }
+    .canvas-wrapper canvas { display: block; width: 100%; cursor: crosshair; }
+    .canvas-placeholder {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      color: #ccc; font-size: 1.1rem; pointer-events: none; letter-spacing: 0.2em; white-space: nowrap;
+    }
+
+    /* ============ 工具栏按钮 ============ */
+    .tool-btn {
+      width: 2.5rem; height: 2.5rem; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer; transition: all 0.2s ease;
+      display: flex; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .tool-btn.active { border-color:#FF6B6B; transform:scale(1.12); box-shadow:0 0 0 4px rgba(255,107,107,0.15); }
+    .color-black { background:#1a1a1a; color:#fff; }
+    .color-red   { background:#E53E3E; color:#fff; }
+    .color-blue  { background:#3182CE; color:#fff; }
+    .size-btn { background:#f7f7f7; color:#555; }
+
+    /* ============ 共享签名纸（核心新功能） ============ */
+    .shared-paper {
+      background: #fffef9;
+      border-radius: 0.5rem;
+      padding: 2.5rem 2rem;
+      box-shadow:
+        0 4px 8px rgba(0,0,0,0.08),
+        0 12px 32px rgba(0,0,0,0.06),
+        inset 0 0 0 1px rgba(0,0,0,0.03);
+      /* 模拟纸张纹理 */
+      background-image:
+        linear-gradient(0deg, transparent 24px, rgba(0,0,0,0.015) 25px),
+        linear-gradient(90deg, transparent 98%, rgba(0,0,0,0.02) 99%);
+      background-size: 100% 25px, 50px 100%;
+      position: relative;
+    }
+    .shared-paper::before {
+      content: ''; position: absolute; top: 0; left: 2.5rem; bottom: 0;
+      width: 1px; background: rgba(255,107,107,0.12);
+    }
+    .paper-title {
+      text-align: center; font-size: 1.8rem; font-weight: 800;
+      color: #FF6B6B; margin-bottom: 0.3rem; letter-spacing: 0.1em;
+    }
+    .paper-subtitle { text-align: center; color: #bbb; font-size: 0.85rem; margin-bottom: 1.5rem; }
+    .paper-sig-block {
+      display: inline-block; vertical-align: top;
+      width: calc(50% - 1rem); margin: 0.5rem;
+      padding: 0.8rem; background: rgba(255,255,255,0.6);
+      border-radius: 0.5rem; border: 1px dashed rgba(0,0,0,0.06);
+      text-align: center;
+    }
+    .paper-sig-block img {
+      max-width: 100%; height: auto; max-height: 150px;
+      border-radius: 0.3rem; background: #fafafa;
+    }
+    .paper-sig-name { font-weight: 600; color: #555; font-size: 0.9rem; margin-bottom: 0.3rem; }
+    .paper-sig-msg { color: #999; font-style: italic; font-size: 0.8rem; margin-top: 0.3rem; line-height: 1.4; }
+
+    @media (max-width: 500px) {
+      .paper-sig-block { width: calc(100% - 1rem); }
+      .shared-paper { padding: 1.5rem 0.8rem; }
+    }
+
+    /* ============ Toast ============ */
+    #toast {
+      position: fixed; top: 1.5rem; left: 50%; transform: translateX(-50%);
+      z-index: 9999; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    }
+    .toast-item {
+      background: #333; color: #fff; padding: 0.7rem 1.5rem;
+      border-radius: 9999px; font-size: 0.9rem;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      animation: toastIn 0.3s ease, toastOut 0.3s ease 1.8s forwards;
+      pointer-events: auto; white-space: nowrap;
+    }
+    @keyframes toastIn  { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes toastOut { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-20px); } }
+
+    /* ============ 房间码大号展示 ============ */
+    .room-code-big {
+      font-size: 3.5rem; font-weight: 900; letter-spacing: 0.35em;
+      color: #FF6B6B; background: #FFF5F5; padding: 0.6rem 1rem 0.6rem 1.5rem;
+      border-radius: 1rem; border: 2px dashed #FF6B6B;
+      cursor: pointer; transition: all 0.2s ease; user-select: all;
+    }
+    .room-code-big:hover { background: #FFE8E8; }
+
+    /* ============ 海报滚动区 ============ */
+    .poster-scroll { max-height: 70vh; overflow-y: auto; border-radius: 1rem; }
+    .poster-scroll::-webkit-scrollbar { width: 6px; }
+    .poster-scroll::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+    /* ============ 用户信息条 ============ */
+    .user-bar {
+      display: flex; align-items: center; justify-content: flex-end;
+      gap: 0.8rem; padding: 0.5rem 0; margin-bottom: 1rem;
+    }
+    .user-avatar {
+      width: 2.2rem; height: 2.2rem; border-radius: 50%;
+      background: linear-gradient(135deg, #FF6B6B, #FF8E53);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.85rem;
+    }
+    .success-check { animation: popIn 0.45s cubic-bezier(0.175,0.885,0.32,1.275) forwards; }
+
+    /* 响应式 */
+    @media (max-width: 400px) {
+      .page { padding: 1.2rem 0.7rem; }
+      .glass-card { padding: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== Toast 容器 ==================== -->
+  <div id="toast"></div>
+
+  <!-- ==================== 页面 0：登录/注册页 ==================== -->
+  <div class="page active" id="page-auth">
+    <div class="max-w-md mx-auto mt-8">
+      <!-- 标题 -->
+      <div class="text-center mb-8">
+        <h1 style="font-size:1.875rem;font-weight:800;background:linear-gradient(135deg,#FF6B6B,#FF8E53);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+          活动签名纪念册
+        </h1>
+        <p class="text-gray-500 text-sm mt-2">手写祝福，珍藏美好时刻 ✨</p>
+      </div>
+
+      <!-- 登录表单 -->
+      <div class="glass-card" id="login-form">
+        <h2 class="text-lg font-bold text-gray-700 mb-4">🔑 登录</h2>
+        <input type="text" id="login-username" class="input-soft mb-3" placeholder="用户名" maxlength="20">
+        <input type="password" id="login-password" class="input-soft mb-4" placeholder="密码" maxlength="50">
+        <button class="btn-gradient w-full mb-3" onclick="handleLogin()">登录</button>
+        <p class="text-center text-gray-400 text-xs">
+          还没有账号？
+          <span class="text-coral cursor-pointer underline" onclick="toggleAuthForm()">立即注册</span>
+        </p>
+      </div>
+
+      <!-- 注册表单（默认隐藏） -->
+      <div class="glass-card hidden" id="register-form">
+        <h2 class="text-lg font-bold text-gray-700 mb-4">📝 注册新账号</h2>
+        <input type="text" id="reg-username" class="input-soft mb-3" placeholder="用户名（中英文、数字、下划线）" maxlength="20">
+        <input type="password" id="reg-password" class="input-soft mb-3" placeholder="密码（至少4位）" maxlength="50">
+        <input type="password" id="reg-password2" class="input-soft mb-4" placeholder="再次输入密码">
+        <button class="btn-gradient w-full mb-3" onclick="handleRegister()">注册</button>
+        <p class="text-center text-gray-400 text-xs">
+          已有账号？
+          <span class="text-coral cursor-pointer underline" onclick="toggleAuthForm()">去登录</span>
+        </p>
+      </div>
+
+      <!-- 本地模式提示 -->
+      <p class="text-center text-gray-400 text-xs mt-6" id="server-status">🖥 正在连接服务器...</p>
+    </div>
+  </div>
+
+  <!-- ==================== 页面 1：首页 ==================== -->
+  <div class="page" id="page-home">
+    <div class="max-w-md mx-auto">
+      <!-- 用户信息栏 -->
+      <div class="user-bar">
+        <span class="text-sm text-gray-500" id="home-username">---</span>
+        <div class="user-avatar" id="home-avatar">?</div>
+        <button class="btn-outline btn-sm" onclick="logout()">退出</button>
+      </div>
+
+      <!-- 标题 -->
+      <div class="text-center mb-6">
+        <h1 style="font-size:1.5rem;font-weight:800;background:linear-gradient(135deg,#FF6B6B,#FF8E53);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+          活动签名纪念册
+        </h1>
+      </div>
+
+      <!-- 我的房间列表 -->
+      <div class="mb-5" id="my-rooms-section">
+        <h2 class="text-base font-bold text-gray-600 mb-3">📋 我的活动</h2>
+        <div id="my-rooms-list">
+          <p class="text-gray-400 text-sm text-center py-4">加载中...</p>
+        </div>
+      </div>
+
+      <!-- 创建活动卡片 -->
+      <div class="glass-card mb-4">
+        <h2 class="text-lg font-bold text-gray-700 mb-3">🎉 创建新活动</h2>
+        <input type="text" id="create-room-name" class="input-soft mb-3" placeholder="活动名称，如：毕业聚会2026" maxlength="30">
+        <button class="btn-gradient w-full" onclick="handleCreateRoom()">创建活动</button>
+      </div>
+
+      <!-- 加入活动卡片 -->
+      <div class="glass-card mb-4">
+        <h2 class="text-lg font-bold text-gray-700 mb-3">🔗 加入已有活动</h2>
+        <input type="text" id="join-room-code" class="input-soft mb-3" placeholder="输入4位房间码" maxlength="4" inputmode="numeric">
+        <button class="btn-gradient w-full" onclick="handleJoinRoom()">加入活动</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 页面 2：签名页 ==================== -->
+  <div class="page" id="page-sign">
+    <div class="max-w-lg mx-auto">
+      <!-- 活动信息 -->
+      <div class="text-center mb-3">
+        <h2 class="text-xl font-bold text-gray-800" id="sign-room-name">活动名称</h2>
+        <p class="text-gray-400 text-xs mt-1">房间码：<span class="font-mono font-bold text-coral" id="sign-room-code">0000</span></p>
+      </div>
+
+      <!-- Canvas 签名区 -->
+      <div class="canvas-wrapper mb-3" id="canvas-wrapper">
+        <canvas id="sig-canvas"></canvas>
+        <span class="canvas-placeholder" id="canvas-placeholder">✍️ 在此手写签名</span>
+      </div>
+
+      <!-- 工具栏 -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+        <span class="text-xs text-gray-400">颜色：</span>
+        <button class="tool-btn color-black active" data-color="#1a1a1a" onclick="setPenColor('#1a1a1a',this)"></button>
+        <button class="tool-btn color-red" data-color="#E53E3E" onclick="setPenColor('#E53E3E',this)"></button>
+        <button class="tool-btn color-blue" data-color="#3182CE" onclick="setPenColor('#3182CE',this)"></button>
+        <span class="mx-2 text-gray-300">|</span>
+        <span class="text-xs text-gray-400">笔触：</span>
+        <button class="tool-btn size-btn active" data-size="2" onclick="setPenSize(2,this)">
+          <svg width="16" height="16"><circle cx="8" cy="8" r="2" fill="#555"/></svg>
+        </button>
+        <button class="tool-btn size-btn" data-size="5" onclick="setPenSize(5,this)">
+          <svg width="16" height="16"><circle cx="8" cy="8" r="3.5" fill="#555"/></svg>
+        </button>
+        <button class="tool-btn size-btn" data-size="9" onclick="setPenSize(9,this)">
+          <svg width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="#555"/></svg>
+        </button>
+        <span class="mx-2 text-gray-300">|</span>
+        <button class="btn-outline btn-sm" onclick="undoStroke()">↩ 撤销</button>
+        <button class="btn-outline btn-sm" onclick="clearCanvas()">🗑 清空</button>
+      </div>
+
+      <!-- 留言 -->
+      <div class="mb-3">
+        <textarea id="sig-message" class="input-soft resize-none" rows="3"
+                  placeholder="留下你的祝福...（最多100字）" maxlength="100"
+                  style="border-radius:1rem;line-height:1.6;"
+                  oninput="updateCharCount()"></textarea>
+        <p class="text-right text-xs text-gray-400 mt-1"><span id="char-count">0</span> / 100 字</p>
+      </div>
+
+      <!-- 按钮 -->
+      <button class="btn-gradient w-full text-lg py-3" onclick="handleSubmitSignature()">✨ 提交签名</button>
+      <button class="btn-outline w-full mt-3" onclick="backToHome()">← 返回首页</button>
+    </div>
+  </div>
+
+  <!-- ==================== 页面 3：共享签名纸（所有成员可见） ==================== -->
+  <div class="page" id="page-paper">
+    <div class="max-w-2xl mx-auto">
+      <!-- 顶部操作栏 -->
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-gray-800" id="paper-room-name">活动名称</h2>
+          <span class="text-xs text-gray-400">房间码：<span class="font-mono text-coral" id="paper-room-code">----</span></span>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn-outline btn-sm" onclick="openPoster()">🖼 海报</button>
+          <button class="btn-outline btn-sm" onclick="backToHome()">← 返回</button>
+        </div>
+      </div>
+
+      <!-- 签名纸 -->
+      <div class="shared-paper" id="shared-paper">
+        <div class="paper-title" id="paper-title">活动名称</div>
+        <div class="paper-subtitle" id="paper-subtitle">---</div>
+        <div id="paper-signatures" style="text-align:center;">
+          <!-- JS 动态渲染 -->
+        </div>
+      </div>
+
+      <!-- 空状态 -->
+      <div class="text-center py-12 hidden" id="paper-empty">
+        <div class="text-5xl mb-3">📝</div>
+        <p class="text-gray-500 font-semibold mb-1">还没有人签名</p>
+        <p class="text-gray-400 text-sm">快去签名吧！房间码：<span class="font-mono font-bold text-coral" id="paper-empty-code">----</span></p>
+      </div>
+
+      <!-- 操作按钮 -->
+      <div class="flex gap-3 mt-5 justify-center flex-wrap">
+        <button class="btn-gradient" onclick="goToSign()">✍ 我也要签名</button>
+        <button class="btn-outline btn-sm" onclick="copyRoomCodeFromPaper()">📋 复制房间码</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 页面 4：海报预览页 ==================== -->
+  <div class="page" id="page-poster">
+    <div class="max-w-2xl mx-auto">
+      <div class="flex gap-3 mb-4 flex-wrap justify-center">
+        <button class="btn-gradient" onclick="downloadPoster()">💾 保存为图片</button>
+        <button class="btn-outline" onclick="backToPaper()">← 返回签名纸</button>
+      </div>
+      <div class="poster-scroll" id="poster-scroll-wrapper">
+        <div id="poster-content">
+          <!-- JS 动态渲染 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 页面 5：创建成功页 ==================== -->
+  <div class="page" id="page-success">
+    <div class="max-w-md mx-auto text-center">
+      <div class="text-6xl mb-4 success-check">✅</div>
+      <h2 class="text-2xl font-extrabold text-gray-800 mb-2">活动创建成功！</h2>
+      <p class="text-gray-500 mb-6" id="success-room-name">活动名称</p>
+
+      <p class="text-sm text-gray-400 mb-2">把房间码分享给好友</p>
+      <div class="room-code-big inline-block mb-2" id="success-room-code" onclick="copyCodeFromSuccess()">----</div>
+      <p class="text-xs text-gray-400 mb-5">👆 点击复制房间码</p>
+
+      <div class="flex justify-center mb-4"><div id="qrcode"></div></div>
+      <p class="text-xs text-gray-400 mb-6">📱 扫描二维码直接进入签名页</p>
+
+      <button class="btn-gradient w-full mb-3" onclick="viewPaperFromSuccess()">📖 查看签名纸</button>
+      <button class="btn-outline w-full mb-3" onclick="copyShareLink()">🔗 复制分享链接</button>
+      <button class="btn-outline w-full" onclick="backToHome()">🏠 返回首页</button>
+    </div>
+  </div>
+
+  <!-- ==================== 签名提交成功遮罩 ==================== -->
+  <div id="success-overlay" class="hidden fixed inset-0 bg-white/90 z-50 flex items-center justify-center">
+    <div class="text-center">
+      <div class="text-7xl mb-4 success-check">✅</div>
+      <h2 class="text-2xl font-extrabold text-gray-800 mb-2">签名已提交</h2>
+      <p class="text-gray-500">即将跳转到签名纸...</p>
+    </div>
+  </div>
+
+  <!-- ==================== 主逻辑脚本 ==================== -->
+  <script>
+  (function() {
+    'use strict';
+
+    // ======================== 全局状态 ========================
+    var app = {
+      token: null,
+      user: null,           // { id, username }
+      currentRoom: null,    // 当前房间（从API获取的对象）
+      currentPage: 'auth',
+      penColor: '#1a1a1a',
+      penSize: 2,
+      isDrawing: false,
+      strokeHistory: [],
+      hasDrawn: false,
+      canvasInited: false
+    };
+    var canvas = null;
+    var ctx = null;
+
+    // ======================== API 封装 ========================
+    var API_BASE = ''; // 同源，无需前缀
+
+    /**
+     * 统一 API 请求封装
+     * @param {string} path - API 路径，如 '/api/rooms'
+     * @param {object} opts - fetch 选项
+     * @returns {Promise<object>} 解析后的 JSON 数据
+     */
+    async function api(path, opts) {
+      opts = opts || {};
+      var headers = opts.headers || {};
+      headers['Content-Type'] = 'application/json';
+      if (app.token) {
+        headers['Authorization'] = 'Bearer ' + app.token;
+      }
+      var res = await fetch(API_BASE + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        if (res.status === 401 && app.token) {
+          // Token 过期
+          clearAuth();
+          showToast('登录已过期，请重新登录');
+          showPage('auth');
+        }
+        throw new Error(data.error || '请求失败');
+      }
+      return data;
+    }
+
+    // 便捷方法
+    function apiGet(path) { return api(path); }
+    function apiPost(path, body) { return api(path, { method: 'POST', body: body }); }
+    function apiDelete(path) { return api(path, { method: 'DELETE' }); }
+
+    // ======================== 认证管理 ========================
+    function saveAuth(token, user) {
+      app.token = token;
+      app.user = user;
+      localStorage.setItem('auth_token', token);
+      localStorage.setItem('auth_user', JSON.stringify(user));
+    }
+
+    function loadAuth() {
+      var token = localStorage.getItem('auth_token');
+      var userStr = localStorage.getItem('auth_user');
+      if (token && userStr) {
+        try {
+          app.token = token;
+          app.user = JSON.parse(userStr);
+          return true;
+        } catch(e) {
+          clearAuth();
+        }
+      }
+      return false;
+    }
+
+    function clearAuth() {
+      app.token = null;
+      app.user = null;
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+    }
+
+    /** 验证 token 是否仍然有效 */
+    async function validateToken() {
+      if (!app.token) return false;
+      try {
+        var data = await apiGet('/api/me');
+        app.user = data.user;
+        return true;
+      } catch(e) {
+        clearAuth();
+        return false;
+      }
+    }
+
+    // ======================== Toast 提示 ========================
+    function showToast(msg) {
+      var toast = document.getElementById('toast');
+      var div = document.createElement('div');
+      div.className = 'toast-item';
+      div.textContent = msg;
+      toast.appendChild(div);
+      setTimeout(function() {
+        if (div.parentNode) div.parentNode.removeChild(div);
+      }, 2200);
+    }
+
+    // ======================== 页面切换 ========================
+    function showPage(pageId) {
+      var pages = document.querySelectorAll('.page');
+      for (var i = 0; i < pages.length; i++) {
+        pages[i].classList.remove('active');
+      }
+      var target = document.getElementById('page-' + pageId);
+      if (target) {
+        target.classList.add('active');
+        app.currentPage = pageId;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    // ======================== 登录/注册页面 ========================
+    window.toggleAuthForm = function() {
+      var loginForm = document.getElementById('login-form');
+      var regForm = document.getElementById('register-form');
+      if (loginForm.classList.contains('hidden')) {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+      }
+    };
+
+    window.handleLogin = async function() {
+      var username = document.getElementById('login-username').value.trim();
+      var password = document.getElementById('login-password').value;
+      if (!username || !password) { showToast('请输入用户名和密码'); return; }
+      try {
+        var data = await apiPost('/api/login', { username: username, password: password });
+        saveAuth(data.token, data.user);
+        showToast('✅ 登录成功，欢迎 ' + data.user.username);
+        enterHomePage();
+      } catch(e) {
+        showToast('❌ ' + e.message);
+      }
+    };
+
+    window.handleRegister = async function() {
+      var username = document.getElementById('reg-username').value.trim();
+      var password = document.getElementById('reg-password').value;
+      var password2 = document.getElementById('reg-password2').value;
+      if (!username || !password) { showToast('请填写所有字段'); return; }
+      if (password !== password2) { showToast('两次密码输入不一致'); return; }
+      if (password.length < 4) { showToast('密码至少需要4位'); return; }
+      try {
+        var data = await apiPost('/api/register', { username: username, password: password });
+        saveAuth(data.token, data.user);
+        showToast('🎉 注册成功，欢迎 ' + data.user.username);
+        enterHomePage();
+      } catch(e) {
+        showToast('❌ ' + e.message);
+      }
+    };
+
+    // 监听回车键登录
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && app.currentPage === 'auth') {
+        var loginForm = document.getElementById('login-form');
+        if (!loginForm.classList.contains('hidden')) {
+          handleLogin();
+        } else {
+          handleRegister();
+        }
+      }
+    });
+
+    // ======================== 首页 ========================
+    async function enterHomePage() {
+      showPage('home');
+      // 显示用户信息
+      document.getElementById('home-username').textContent = app.user.username;
+      document.getElementById('home-avatar').textContent = app.user.username.charAt(0).toUpperCase();
+      // 加载我的房间列表
+      await loadMyRooms();
+
+      // 处理待加入的房间（通过 ?room= 链接进入，登录后自动加入）
+      var pendingCode = sessionStorage.getItem('pending_room_code');
+      if (pendingCode) {
+        sessionStorage.removeItem('pending_room_code');
+        document.getElementById('join-room-code').value = pendingCode;
+        showToast('🔗 已识别房间码 ' + pendingCode + '，点击"加入活动"进入');
+      }
+    }
+
+    async function loadMyRooms() {
+      var container = document.getElementById('my-rooms-list');
+      try {
+        var data = await apiGet('/api/rooms');
+        if (data.rooms.length === 0) {
+          container.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">还没有参与任何活动，创建或加入一个吧 ✨</p>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < data.rooms.length; i++) {
+          var r = data.rooms[i];
+          var dateStr = new Date(r.createdAt).toLocaleDateString('zh-CN', { month:'numeric', day:'numeric' });
+          var roleTag = r.isCreator ? '👑 创建者' : '👤 成员';
+          html += '<div class="room-card mb-2" onclick="enterRoom(\'' + r.id + '\')">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="font-semibold text-gray-700">' + escHtml(r.name) + '</span>' +
+              '<span class="text-xs text-gray-400">' + dateStr + '</span>' +
+            '</div>' +
+            '<div class="flex items-center justify-between mt-1">' +
+              '<span class="text-xs text-gray-400">码：<span class="font-mono text-coral">' + r.code + '</span> · ' +
+                r.signatureCount + ' 人签名 · ' + r.memberCount + ' 人参与</span>' +
+              '<span class="text-xs text-coral">' + roleTag + '</span>' +
+            '</div>' +
+          '</div>';
+        }
+        container.innerHTML = html;
+      } catch(e) {
+        container.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">加载失败：' + e.message + '</p>';
+      }
+    }
+
+    /** 进入房间 - 跳转到共享签名纸 */
+    window.enterRoom = async function(roomId) {
+      try {
+        var data = await apiGet('/api/rooms/' + roomId);
+        app.currentRoom = data.room;
+        showPaperPage();
+      } catch(e) {
+        showToast('❌ ' + e.message);
+      }
+    };
+
+    window.handleCreateRoom = async function() {
+      var name = document.getElementById('create-room-name').value.trim();
+      if (!name) { showToast('请输入活动名称'); return; }
+      try {
+        var data = await apiPost('/api/rooms', { name: name });
+        app.currentRoom = data.room;
+        showSuccessPage();
+      } catch(e) {
+        showToast('❌ ' + e.message);
+      }
+    };
+
+    window.handleJoinRoom = async function() {
+      var code = document.getElementById('join-room-code').value.trim();
+      if (!code || !/^\d{4}$/.test(code)) { showToast('请输入4位房间码'); return; }
+      try {
+        var data = await apiPost('/api/rooms/join', { code: code });
+        app.currentRoom = data.room;
+        if (data.alreadyMember) {
+          showToast('你已在该房间中，直接进入');
+        } else {
+          showToast('✅ 成功加入活动！');
+        }
+        showPaperPage();
+      } catch(e) {
+        showToast('❌ ' + e.message);
+      }
+    };
+
+    window.backToHome = async function() {
+      app.currentRoom = null;
+      app.strokeHistory = [];
+      app.hasDrawn = false;
+      showPage('home');
+      await loadMyRooms();
+    };
+
+    window.logout = function() {
+      clearAuth();
+      app.currentRoom = null;
+      showPage('auth');
+    };
+
+    // ======================== 创建成功页 ========================
+    function showSuccessPage() {
+      var room = app.currentRoom;
+      document.getElementById('success-room-name').textContent = '「' + room.name + '」';
+      document.getElementById('success-room-code').textContent = room.code;
+      showPage('success');
+      setTimeout(function() { generateQRCode(room.code); }, 200);
+    }
+
+    function generateQRCode(roomCode) {
+      var container = document.getElementById('qrcode');
+      container.innerHTML = '';
+      // 构造分享链接（本地开发用 localhost，部署后自动适配域名）
+      var shareUrl = window.location.origin + window.location.pathname + '?room=' + roomCode;
+      if (typeof QRCode === 'undefined') {
+        container.innerHTML = '<p class="text-xs text-gray-400 break-all">' + shareUrl + '</p>';
+        return;
+      }
+      try {
+        new QRCode(container, {
+          text: shareUrl, width: 160, height: 160,
+          colorDark: '#FF6B6B', colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch(e) {
+        container.innerHTML = '<p class="text-xs text-gray-400 break-all">' + shareUrl + '</p>';
+      }
+    }
+
+    window.copyCodeFromSuccess = function() {
+      copyText(app.currentRoom ? app.currentRoom.code : '');
+      showToast('📋 房间码已复制');
+    };
+
+    window.copyShareLink = function() {
+      var link = window.location.origin + window.location.pathname + '?room=' + (app.currentRoom ? app.currentRoom.code : '');
+      copyText(link);
+      showToast('📋 分享链接已复制');
+    };
+
+    window.viewPaperFromSuccess = function() {
+      showPaperPage();
+    };
+
+    // ==================== 复制通用函数 ====================
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function() {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch(e) { showToast('复制失败，请手动复制'); }
+      document.body.removeChild(ta);
+    }
+
+    // ======================== Canvas 签名系统 ========================
+    function initCanvas() {
+      canvas = document.getElementById('sig-canvas');
+      ctx = canvas.getContext('2d');
+      resizeCanvas();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = app.penColor;
+      ctx.lineWidth = app.penSize;
+      if (!app.canvasInited) {
+        bindCanvasEvents();
+        app.canvasInited = true;
+        window.addEventListener('resize', function() {
+          if (app.currentPage === 'sign') resizeCanvas();
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      if (!canvas) return;
+      var wrapper = document.getElementById('canvas-wrapper');
+      var dw = wrapper.clientWidth;
+      var dh = Math.round(dw * 0.48);
+      if (dh < 150) dh = 150;
+      var oldUrl = null;
+      if (app.hasDrawn && canvas.width > 0) {
+        oldUrl = canvas.toDataURL('image/png');
+      }
+      canvas.width = dw;
+      canvas.height = dh;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = app.penColor;
+      ctx.lineWidth = app.penSize;
+      if (oldUrl) {
+        var img = new Image();
+        img.onload = function() { ctx.drawImage(img, 0, 0, dw, dh); };
+        img.src = oldUrl;
+      }
+    }
+
+    function bindCanvasEvents() {
+      if (!canvas) return;
+      // 鼠标
+      canvas.addEventListener('mousedown', function(e) { e.preventDefault(); startDraw(e); });
+      canvas.addEventListener('mousemove', function(e) { e.preventDefault(); moveDraw(e); });
+      canvas.addEventListener('mouseup', function(e) { e.preventDefault(); endDraw(); });
+      canvas.addEventListener('mouseleave', function(e) { endDraw(); });
+      // 触摸
+      canvas.addEventListener('touchstart', function(e) {
+        e.preventDefault();
+        if (e.touches.length === 1) startDraw(e.touches[0]);
+      }, { passive: false });
+      canvas.addEventListener('touchmove', function(e) {
+        e.preventDefault();
+        if (e.touches.length === 1) moveDraw(e.touches[0]);
+      }, { passive: false });
+      canvas.addEventListener('touchend', function(e) { e.preventDefault(); endDraw(); }, { passive: false });
+      canvas.addEventListener('touchcancel', function(e) { endDraw(); });
+    }
+
+    function canvasPos(e) {
+      var rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function startDraw(e) {
+      app.isDrawing = true;
+      app.hasDrawn = true;
+      var ph = document.getElementById('canvas-placeholder');
+      if (ph) ph.style.display = 'none';
+      saveSnapshot();
+      var p = canvasPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    }
+
+    function moveDraw(e) {
+      if (!app.isDrawing) return;
+      var p = canvasPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    function endDraw() {
+      if (!app.isDrawing) return;
+      app.isDrawing = false;
+      ctx.closePath();
+    }
+
+    function saveSnapshot() {
+      if (!canvas) return;
+      app.strokeHistory.push(canvas.toDataURL('image/png'));
+      if (app.strokeHistory.length > 50) app.strokeHistory.shift();
+    }
+
+    window.undoStroke = function() {
+      if (!canvas || !ctx) return;
+      if (app.strokeHistory.length === 0) { resetCanvas(); return; }
+      var prev = app.strokeHistory.pop();
+      var img = new Image();
+      img.onload = function() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = app.penColor; ctx.lineWidth = app.penSize;
+        if (app.strokeHistory.length === 0) checkEmpty();
+      };
+      img.src = prev;
+    };
+
+    window.clearCanvas = function() {
+      saveSnapshot();
+      resetCanvas();
+    };
+
+    function resetCanvas() {
+      if (!ctx || !canvas) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      app.strokeHistory = [];
+      app.hasDrawn = false;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = app.penColor; ctx.lineWidth = app.penSize;
+      var ph = document.getElementById('canvas-placeholder');
+      if (ph) ph.style.display = 'block';
+    }
+
+    function checkEmpty() {
+      if (!canvas || !ctx) return;
+      try {
+        var id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        for (var i = 3; i < id.data.length; i += 4) {
+          if (id.data[i] !== 0) { app.hasDrawn = true; return; }
+        }
+      } catch(e) { return; }
+      app.hasDrawn = false;
+      var ph = document.getElementById('canvas-placeholder');
+      if (ph) ph.style.display = 'block';
+    }
+
+    window.setPenColor = function(color, btn) {
+      app.penColor = color;
+      if (ctx) ctx.strokeStyle = color;
+      var btns = document.querySelectorAll('[data-color]');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+      btn.classList.add('active');
+    };
+
+    window.setPenSize = function(size, btn) {
+      app.penSize = size;
+      if (ctx) ctx.lineWidth = size;
+      var btns = document.querySelectorAll('[data-size]');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+      btn.classList.add('active');
+    };
+
+    window.updateCharCount = function() {
+      var count = document.getElementById('sig-message').value.length;
+      var el = document.getElementById('char-count');
+      el.textContent = count;
+      el.style.color = count >= 100 ? '#E53E3E' : '';
+    };
+
+    // ======================== 提交签名 ========================
+    window.goToSign = function() {
+      if (!app.currentRoom) { showToast('请先选择活动'); return; }
+      // 进入签名页
+      document.getElementById('sign-room-name').textContent = '「' + app.currentRoom.name + '」';
+      document.getElementById('sign-room-code').textContent = app.currentRoom.code;
+      document.getElementById('sig-message').value = '';
+      document.getElementById('char-count').textContent = '0';
+      showPage('sign');
+      resetCanvas();
+      setTimeout(function() { initCanvas(); }, 150);
+    };
+
+    window.handleSubmitSignature = async function() {
+      if (!canvas) { showToast('签名区域未就绪'); return; }
+      checkEmpty();
+      if (!app.hasDrawn) { showToast('请先在签名区域手写签名'); return; }
+
+      var message = document.getElementById('sig-message').value.trim();
+      var handWriteData = canvas.toDataURL('image/png', 0.7);
+      var estKB = Math.round(handWriteData.length * 0.75 / 1024);
+      if (estKB > 250) {
+        handWriteData = canvas.toDataURL('image/jpeg', 0.5);
+      }
+
+      try {
+        await apiPost('/api/rooms/' + app.currentRoom.id + '/signatures', {
+          handWriteData: handWriteData,
+          message: message
+        });
+        // 刷新房间数据
+        var data = await apiGet('/api/rooms/' + app.currentRoom.id);
+        app.currentRoom = data.room;
+        showSignatureSuccess();
+      } catch(e) {
+        showToast('❌ 提交失败：' + e.message);
+      }
+    };
+
+    function showSignatureSuccess() {
+      var overlay = document.getElementById('success-overlay');
+      overlay.classList.remove('hidden');
+      setTimeout(function() {
+        overlay.classList.add('hidden');
+        showPaperPage();
+      }, 2000);
+    }
+
+    // ======================== 共享签名纸（核心页面） ========================
+    function showPaperPage() {
+      var room = app.currentRoom;
+      if (!room) { showToast('活动数据丢失'); return; }
+
+      document.getElementById('paper-room-name').textContent = '「' + room.name + '」';
+      document.getElementById('paper-room-code').textContent = room.code;
+      document.getElementById('paper-title').textContent = '「' + room.name + '」';
+      document.getElementById('paper-subtitle').textContent =
+        new Date(room.createdAt).toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric' }) +
+        ' · ' + room.signatureCount + ' 人签名';
+
+      var sigContainer = document.getElementById('paper-signatures');
+      var emptyEl = document.getElementById('paper-empty');
+
+      if (room.signatures.length === 0) {
+        sigContainer.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        document.getElementById('paper-empty-code').textContent = room.code;
+      } else {
+        emptyEl.classList.add('hidden');
+        var html = '';
+        for (var i = 0; i < room.signatures.length; i++) {
+          var s = room.signatures[i];
+          var msgHtml = s.message
+            ? '<div class="paper-sig-msg">"' + escHtml(s.message) + '"</div>'
+            : '';
+          var mineTag = s.isMine ? ' <span style="font-size:0.7rem;color:#FF6B6B;">(我)</span>' : '';
+          html += '<div class="paper-sig-block">' +
+            '<div class="paper-sig-name">✒ ' + escHtml(s.nickName) + mineTag + '</div>' +
+            '<img src="' + s.handWriteData + '" alt="签名" loading="lazy" ' +
+              'onerror="this.style.display=\'none\'">' +
+            msgHtml +
+          '</div>';
+        }
+        sigContainer.innerHTML = html;
+      }
+      showPage('paper');
+    }
+
+    window.copyRoomCodeFromPaper = function() {
+      copyText(app.currentRoom ? app.currentRoom.code : '');
+      showToast('📋 房间码已复制');
+    };
+
+    // ======================== 海报页 ========================
+    window.openPoster = function() {
+      var room = app.currentRoom;
+      if (!room || room.signatures.length === 0) {
+        showToast('暂无签名，无法生成海报');
+        return;
+      }
+      renderPoster();
+      showPage('poster');
+    };
+
+    function renderPoster() {
+      var room = app.currentRoom;
+      var dateStr = new Date(room.createdAt).toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric' });
+
+      var sigsHtml = '';
+      for (var i = 0; i < room.signatures.length; i++) {
+        var s = room.signatures[i];
+        var msgHtml = s.message
+          ? '<p style="color:#888;font-size:0.8rem;font-style:italic;margin-top:0.3rem;">"' + escHtml(s.message) + '"</p>'
+          : '';
+        sigsHtml += '<div style="display:inline-block;width:calc(50%-0.5rem);margin:0.25rem;' +
+          'background:#fff;border-radius:0.5rem;padding:0.8rem;text-align:center;' +
+          'box-shadow:0 2px 8px rgba(0,0,0,0.05);vertical-align:top;">' +
+          '<p style="font-weight:600;color:#555;font-size:0.9rem;margin-bottom:0.4rem;">✒ ' + escHtml(s.nickName) + '</p>' +
+          '<img src="' + s.handWriteData + '" style="max-width:100%;border-radius:0.3rem;background:#fafafa;" onerror="this.style.display=\'none\'">' +
+          msgHtml +
+        '</div>';
+      }
+
+      document.getElementById('poster-content').innerHTML =
+        '<div style="background:#fffef9;padding:2rem 1.5rem;border-radius:0.5rem;' +
+          'box-shadow:0 4px 12px rgba(0,0,0,0.08);max-width:600px;margin:0 auto;text-align:center;">' +
+          '<h1 style="font-size:1.6rem;font-weight:800;color:#FF6B6B;margin-bottom:0.2rem;">' +
+            '「' + escHtml(room.name) + '」纪念册</h1>' +
+          '<p style="color:#999;font-size:0.85rem;margin-bottom:1rem;">' + dateStr + ' · 共 ' + room.signatureCount + ' 人参与</p>' +
+          '<div style="text-align:center;">' + sigsHtml + '</div>' +
+          '<p style="margin-top:1.5rem;font-size:1.2rem;font-weight:700;color:#FF6B6B;letter-spacing:0.2em;">✨ 感谢有你 ✨</p>' +
+        '</div>';
+      document.getElementById('poster-scroll-wrapper').scrollTop = 0;
+    }
+
+    window.downloadPoster = function() {
+      if (typeof html2canvas === 'undefined') {
+        showToast('html2canvas 未加载，请检查网络');
+        return;
+      }
+      showToast('正在生成海报...');
+      var el = document.getElementById('poster-content');
+      html2canvas(el, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#FFF9F0' })
+        .then(function(c) {
+          var a = document.createElement('a');
+          a.download = '纪念海报_' + app.currentRoom.name + '.png';
+          a.href = c.toDataURL('image/png');
+          a.click();
+          showToast('✅ 海报已保存');
+        }).catch(function(e) {
+          console.error(e);
+          showToast('海报生成失败');
+        });
+    };
+
+    window.backToPaper = function() {
+      showPaperPage();
+    };
+
+    // ======================== HTML 转义 ========================
+    function escHtml(str) {
+      var d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    // ======================== 初始化 ========================
+    async function init() {
+      // 1. 检测服务器是否可达
+      try {
+        var testRes = await fetch('/api/me', {
+          headers: app.token ? { 'Authorization': 'Bearer ' + app.token } : {}
+        });
+        document.getElementById('server-status').textContent = '🖥 服务器已连接';
+      } catch(e) {
+        document.getElementById('server-status').textContent = '⚠ 无法连接服务器，请确认已启动 node server.js';
+      }
+
+      // 2. 检查是否已登录
+      if (loadAuth()) {
+        var valid = await validateToken();
+        if (valid) {
+          await enterHomePage();
+          return;
+        }
+      }
+
+      // 3. 检查 URL 参数（?room=XXXX 快速加入）
+      var params = new URLSearchParams(window.location.search);
+      var roomParam = params.get('room');
+      if (roomParam && /^\d{4}$/.test(roomParam)) {
+        // 需要登录后自动加入
+        sessionStorage.setItem('pending_room_code', roomParam);
+      }
+
+      // 4. 显示登录页
+      showPage('auth');
+
+      // 5. 如果有待加入的房间，登录后自动处理
+      var pendingCode = sessionStorage.getItem('pending_room_code');
+      if (pendingCode && app.token) {
+        sessionStorage.removeItem('pending_room_code');
+        document.getElementById('join-room-code').value = pendingCode;
+      }
+    }
+
+    // 启动！
+    init();
+
+    console.log('🎉 活动签名纪念册 v2.0 已就绪（客户端-服务器架构）');
+    console.log('💡 首次使用请先注册账号，然后创建或加入活动');
+  })();
+  </script>
+</body>
+</html>
